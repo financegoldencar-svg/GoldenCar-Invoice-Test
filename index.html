@@ -142,14 +142,26 @@ function invoiceFromForm(){return {vehicleId:$('invVehicle').value,invoiceNo:$('
 function invoiceORPreview(){let r=invoiceFromForm();if(r.type!=='Asuransi')alert('Cetak OR biasanya untuk invoice jenis Asuransi.');let w=window.open('','_blank');if(!w)return alert('Izinkan pop-up browser.');w.document.write('<html><head><title>Invoice OR</title><style>body{font-family:Arial;padding:15px}@page{size:A4;margin:15mm}</style></head><body>'+invoiceHTML(r,true)+'<script>window.onload=()=>window.print()<\\/script></body></html>');w.document.close()}
 function invoicePreviewWindow(print=true){let r=invoiceFromForm(),w=window.open('','_blank');if(!w)return alert('Izinkan pop-up browser.');w.document.write('<html><head><title>Invoice</title><style>body{font-family:Arial;padding:15px}@page{size:A4;margin:15mm}</style></head><body>'+invoiceHTML(r)+'<script>window.onload=()=>window.print()<\\/script></body></html>');w.document.close()}
 async function invoiceJPG(){
- let r=invoiceFromForm(),temp=document.createElement('div');
- temp.innerHTML=invoiceHTML(r);temp.style.cssText='position:fixed;left:0;top:0;width:800px;background:#fff;z-index:99999;';document.body.appendChild(temp);
+ const r=invoiceFromForm(),temp=document.createElement('div');
+ temp.innerHTML=invoiceHTML(r);
+ temp.style.cssText='position:fixed;left:-10000px;top:0;width:800px;background:#fff;z-index:-1;';
+ document.body.appendChild(temp);
  try{
-  if(!window.html2canvas){await new Promise((resolve,reject)=>{let sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';sc.onload=resolve;sc.onerror=()=>reject(new Error('Library JPG gagal dimuat. Pastikan internet aktif.'));document.head.appendChild(sc)});}
-  let el=temp.querySelector('.gc-invoice');if(!el)throw new Error('Area invoice tidak ditemukan.');
-  let canvas=await window.html2canvas(el,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false});
-  let blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.95));if(!blob||blob.size===0)throw new Error('Hasil gambar kosong (0 byte).');
-  let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Invoice_'+(r.invoiceNo||'GoldenCar')+'.jpg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  if(!window.html2canvas){await new Promise((resolve,reject)=>{let sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';sc.onload=()=>window.html2canvas?resolve():reject(new Error('Library gambar tidak siap.'));sc.onerror=()=>reject(new Error('Library JPG gagal dimuat. Pastikan internet aktif.'));document.head.appendChild(sc)});}
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  const el=temp.querySelector('.gc-invoice');if(!el)throw new Error('Area invoice tidak ditemukan.');
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const canvas=await window.html2canvas(el,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,width:el.scrollWidth,height:el.scrollHeight});
+  if(!canvas||canvas.width<1||canvas.height<1)throw new Error('Canvas gambar kosong.');
+  let blob=await new Promise(resolve=>{if(canvas.toBlob)canvas.toBlob(resolve,'image/jpeg',.95);else resolve(null)});
+  if(!blob||blob.size===0){
+    const data=canvas.toDataURL('image/jpeg',.95);
+    if(!data||data==='data:,')throw new Error('Hasil gambar kosong.');
+    const binary=atob(data.split(',')[1]),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    blob=new Blob([bytes],{type:'image/jpeg'});
+  }
+  if(!blob||blob.size<1000)throw new Error('File gambar yang terbentuk terlalu kecil atau kosong.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Invoice_'+(r.invoiceNo||'GoldenCar')+'.jpg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
  }catch(e){alert('Gagal membuat JPG: '+e.message)}finally{temp.remove()}
 }
 function invoiceRowsFiltered(){let s=$('invStart')?.value||'',e=$('invEnd')?.value||'',t=$('invFilterType')?.value||'',q=($('invSearch')?.value||'').toLowerCase();return db.invoiceRecords.filter(r=>(!s||r.date>=s)&&(!e||r.date<=e)&&(!t||r.type===t)&&(!q||[r.invoiceNo,r.plate,r.customer,r.insurer].join(' ').toLowerCase().includes(q)))}
